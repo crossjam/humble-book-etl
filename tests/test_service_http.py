@@ -25,6 +25,14 @@ from spider.database.models import Base, Bundle, User
 ACTIVE_IDS = {"current", "featured"}
 RETAINED_IDS = ACTIVE_IDS | {"expired", "future", "archived"}
 TEST_PASSWORD = "http-regression-test-only"
+TEST_JWT_SECRET = "http-regression-only-not-a-production-secret"
+# Signed with python-jose 3.5.0 and the test secret. Expires in 2100 so this
+# fixture checks compatibility without adding python-jose back to the test environment.
+LEGACY_TEST_TOKEN = (
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+    "eyJzdWIiOiJodHRwLXRlc3QtdXNlciIsInVzZXJuYW1lIjoiaHR0cC10ZXN0IiwiZXhwIjo0MTAyNDQ0ODAwfQ."
+    "GsIRwxTta_Cftzk3eh26fY-YYDeqaLepbzO1tPUO3As"
+)
 BOOK_METADATA = {
     "authors": ["Transport Author"],
     "publishers": [{"name": "Transport Press", "url": "https://example.test/press"}],
@@ -134,7 +142,8 @@ def service_http(tmp_path_factory):
         "DB_DB_TYPE": "sqlite",
         "DB_DB_PATH": str(db_path),
         "DB_SQL_ECHO": "false",
-        "DB_JWT_SECRET_KEY": "http-regression-only-not-a-production-secret",
+        "DB_JWT_SECRET_KEY": TEST_JWT_SECRET,
+        "DB_JWT_ALGORITHM": "HS256",
         "DB_ADMIN_USERNAME": "",
         "DB_ADMIN_EMAIL": "",
         "DB_ADMIN_PASSWORD_PLAIN": "",
@@ -245,6 +254,16 @@ def test_api_and_mcp_over_http(service_http, monkeypatch):
             me = await api.get("/auth/me", headers=headers)
             assert me.status_code == 200, me.text
             assert me.json() == token["user"]
+            legacy_me = await api.get(
+                "/auth/me", headers={"Authorization": f"Bearer {LEGACY_TEST_TOKEN}"},
+            )
+            assert legacy_me.status_code == 200, legacy_me.text
+            assert legacy_me.json() == token["user"]
+            invalid_me = await api.get(
+                "/auth/me", headers={"Authorization": "Bearer invalid-token"},
+            )
+            assert invalid_me.status_code == 401, invalid_me.text
+            assert invalid_me.headers["WWW-Authenticate"] == "Bearer"
             raw = await api.get("/bundles/archived/raw-html", headers=headers)
             assert raw.status_code == 200, raw.text
             assert raw.json() == {

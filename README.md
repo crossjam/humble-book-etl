@@ -41,7 +41,7 @@ Evidence in the project:
 - SQLite + aiosqlite for optional local development
 - HTTPX with HTTP/2 + BeautifulSoup4 for scraping
 - pandas + Pydantic + pydantic-settings for normalization and configuration
-- JWT with `python-jose`
+- JWT with PyJWT
 - Password hashing with `bcrypt(SHA-256(password))`
 - Vue 3 + Vite + TypeScript + Vue Router
 - axios, vue-i18n, Sass, ESLint, Stylelint, Vitest
@@ -328,15 +328,19 @@ the virtual environment after installing the development requirements:
 python -m pip_audit
 ```
 
-Two advisories in the JWT dependency stack have no fixed release listed:
-`CVE-2024-23342` (`ecdsa`) and `CVE-2026-85394` (`python-jose`). The default JWT
-configuration uses `HS256` (not ECDSA) and verification explicitly restricts
-the accepted algorithm to the configured value. Keep these findings visible
-until the JWT dependency is replaced or a fix is available.
+Use a clean virtual environment when upgrading from the old `python-jose`
+stack. Installing the new requirements into an existing environment does
+not uninstall packages that were removed from the requirements.
 
 ## Authentication
 
 The `User` model is persisted in the same database configured by `DB_DB_TYPE`.
+
+The API defaults to `HS256` and only accepts the algorithm set in
+`DB_JWT_ALGORITHM`. Use a random `DB_JWT_SECRET_KEY` (at least 32 bytes for
+`HS256`) rather than the example value. Tokens must have an expiration and a
+string subject. Existing unexpired `HS256` tokens issued before the PyJWT
+migration keep working if the signing key and algorithm stay the same.
 
 Automatic seed:
 
