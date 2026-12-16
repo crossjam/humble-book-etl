@@ -119,7 +119,8 @@ Backend:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install --upgrade pip==26.3.1
+python -m pip install -r requirements.txt
 make db-init
 make api
 ```
@@ -310,28 +311,28 @@ Implementation checklist: (1) schema migration and backup/restore verification; 
 
 ## Tests
 
-Install the development dependencies and run the pytest suite:
+In the local virtual environment above, install the development dependencies
+and run the pytest suite:
 
 ```bash
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
 ## Dependency security
 
-The pinned Python dependencies are maintained against `pip-audit` findings. Run
-this check from the repository root after installing the development
-requirements:
+Audit the installed environment, including pip and test dependencies, from
+the virtual environment after installing the development requirements:
 
 ```bash
-python -m pip_audit -r requirements.txt --ignore-vuln PYSEC-2026-1325
+python -m pip_audit
 ```
 
-`PYSEC-2026-1325` applies to the `ecdsa` package's signing implementation and
-has no upstream fix. The application uses `python-jose` for JWT verification
-and signing through its supported cryptography path; the exception should be
-revisited if an upstream fix or an alternative JWT implementation becomes
-available.
+Two advisories in the JWT dependency stack have no fixed release listed:
+`CVE-2024-23342` (`ecdsa`) and `CVE-2026-85394` (`python-jose`). The default JWT
+configuration uses `HS256` (not ECDSA) and verification explicitly restricts
+the accepted algorithm to the configured value. Keep these findings visible
+until the JWT dependency is replaced or a fix is available.
 
 ## Authentication
 

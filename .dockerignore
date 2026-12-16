@@ -1,6 +1,7 @@
 # Local and generated files
 .git
 .gitignore
+.venv/
 **/__pycache__/
 *.py[cod]
 *.log
