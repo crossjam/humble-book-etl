@@ -41,7 +41,7 @@ Evidence in the project:
 - SQLite + aiosqlite for optional local development
 - HTTPX with HTTP/2 + BeautifulSoup4 for scraping
 - pandas + Pydantic + pydantic-settings for normalization and configuration
-- JWT with `python-jose`
+- JWT with PyJWT
 - Password hashing with `bcrypt(SHA-256(password))`
 - Vue 3 + Vite + TypeScript + Vue Router
 - axios, vue-i18n, Sass, ESLint, Stylelint, Vitest
@@ -119,7 +119,8 @@ Backend:
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install --upgrade pip==26.3.1
+python -m pip install -r requirements.txt
 make db-init
 make api
 ```
@@ -310,32 +311,36 @@ Implementation checklist: (1) schema migration and backup/restore verification; 
 
 ## Tests
 
-Install the development dependencies and run the pytest suite:
+In the local virtual environment above, install the development dependencies
+and run the pytest suite:
 
 ```bash
-pip install -r requirements-dev.txt
+python -m pip install -r requirements-dev.txt
 python -m pytest
 ```
 
 ## Dependency security
 
-The pinned Python dependencies are maintained against `pip-audit` findings. Run
-this check from the repository root after installing the development
-requirements:
+Audit the installed environment, including pip and test dependencies, from
+the virtual environment after installing the development requirements:
 
 ```bash
-python -m pip_audit -r requirements.txt --ignore-vuln PYSEC-2026-1325
+python -m pip_audit
 ```
 
-`PYSEC-2026-1325` applies to the `ecdsa` package's signing implementation and
-has no upstream fix. The application uses `python-jose` for JWT verification
-and signing through its supported cryptography path; the exception should be
-revisited if an upstream fix or an alternative JWT implementation becomes
-available.
+Use a clean virtual environment when upgrading from the old `python-jose`
+stack. Installing the new requirements into an existing environment does
+not uninstall packages that were removed from the requirements.
 
 ## Authentication
 
 The `User` model is persisted in the same database configured by `DB_DB_TYPE`.
+
+The API defaults to `HS256` and only accepts the algorithm set in
+`DB_JWT_ALGORITHM`. Use a random `DB_JWT_SECRET_KEY` (at least 32 bytes for
+`HS256`) rather than the example value. Tokens must have an expiration and a
+string subject. Existing unexpired `HS256` tokens issued before the PyJWT
+migration keep working if the signing key and algorithm stay the same.
 
 Automatic seed:
 

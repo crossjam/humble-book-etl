@@ -1,8 +1,10 @@
 import re
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any, Dict
 
-from jose import JWTError, jwt
+import jwt
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
 from passlib.context import CryptContext
 
 from spider.config.settings import Settings
@@ -56,11 +58,24 @@ def create_access_token(
     )
 
 
+@lru_cache(maxsize=4)
+def _rsa_verification_key(algorithm: str, configured_key: str):
+    # The API configures one key for signing and verification; PyJWT needs
+    # the public half for verification. Avoid parsing the PEM on each request.
+    key = jwt.get_algorithm_by_name(algorithm).prepare_key(configured_key)
+    return key.public_key() if isinstance(key, RSAPrivateKey) else key
+
+
 def decode_access_token(token: str, settings: Settings) -> Dict[str, Any]:
+    algorithm = settings.jwt_algorithm
+    key = settings.jwt_secret_key
+    if algorithm in {'RS256', 'RS384', 'RS512', 'PS256', 'PS384', 'PS512'}:
+        key = _rsa_verification_key(algorithm, key)
     return jwt.decode(
         token,
-        settings.jwt_secret_key,
-        algorithms=[settings.jwt_algorithm],
+        key,
+        algorithms=[algorithm],
+        options={'require': ['exp', 'sub']},
     )
 
 

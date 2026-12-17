@@ -26,13 +26,12 @@ from fastapi.responses import HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.security import OAuth2PasswordBearer
+from jwt.exceptions import InvalidTokenError
 from sqlalchemy import and_, nulls_last, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 from sqlalchemy.orm import Session, sessionmaker
 
 import logging
-
-from jose import JWTError
 
 from spider.database.session import get_session_factory as build_session_factory
 from spider.database.persistence import (
@@ -267,11 +266,9 @@ def get_current_user(
     )
     try:
         payload = decode_access_token(token, settings)
-        user_id: str | None = payload.get('sub')
-        if user_id is None:
-            raise credentials_exception
-    except JWTError:
-        raise credentials_exception
+    except InvalidTokenError:
+        raise credentials_exception from None
+    user_id: str = payload['sub']
     user = db.get(User, user_id)
     if user is None:
         raise credentials_exception
